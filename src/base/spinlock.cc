@@ -104,7 +104,11 @@ int SpinLock::SpinLoop() {
     SpinlockPause();
   }
   int old = kSpinLockFree;
-  lockword_.compare_exchange_strong(old, kSpinLockSleeper, std::memory_order_acquire);
+  if (!lockword_.compare_exchange_strong(old, kSpinLockSleeper, std::memory_order_acquire)) {
+    // WA for deadlock in heap profile dumping, still needs to be validated if it won't break other threading usages.
+    old = kSpinLockSleeper;
+    lockword_.compare_exchange_strong(old, kSpinLockFree, std::memory_order_acquire);
+  }
   // note, that we try to set lock word to 'have sleeper' state might
   // look unnecessary, but:
   //
